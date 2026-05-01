@@ -8,3 +8,4 @@ public record AddItemToCartCommand(
     Guid ProductId,
     int Quantity
 ) : IRequest<bool>;
+

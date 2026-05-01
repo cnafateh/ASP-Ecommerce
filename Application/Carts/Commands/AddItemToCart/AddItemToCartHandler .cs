@@ -1,19 +1,16 @@
-﻿// AddItemToCartHandler.cs
-// ----------------------------
-// Professional version with product validation
-// ----------------------------
-
-using Application.Carts.Commands.AddItemToCart;
-using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces;
+using Ecommerce.Application.Common.Exceptions;
 using Ecommerce.Application.Common.Interfaces;
 using MediatR;
 
-public class AddItemToCartHandler : IRequestHandler<AddItemToCartCommand, bool>
+namespace Application.Carts.Commands.AddItemToCart;
+
+public class AddItemToCartCommandHandler : IRequestHandler<AddItemToCartCommand, bool>
 {
     private readonly ICartRepository _cartRepository;
     private readonly IProductRepository _productRepository;
 
-    public AddItemToCartHandler(
+    public AddItemToCartCommandHandler(
         ICartRepository cartRepository,
         IProductRepository productRepository)
     {
@@ -23,33 +20,30 @@ public class AddItemToCartHandler : IRequestHandler<AddItemToCartCommand, bool>
 
     public async Task<bool> Handle(AddItemToCartCommand request, CancellationToken cancellationToken)
     {
-        // ---------------------------------------------
-        // 1) Validate product existence
-        // ---------------------------------------------
+        // ---------------------------------------------------------
+        // 1) Check if Product exists (prevents FK error → 500)
+        // ---------------------------------------------------------
         var product = await _productRepository.GetByIdAsync(request.ProductId);
-        if (product == null)
-        {
-            // Product does NOT exist => don't proceed
-            // Returning false lets the endpoint return BadRequest
-            return false;
-        }
 
-        // ---------------------------------------------
-        // 2) Load or create cart
-        // ---------------------------------------------
+        if (product is null)
+            throw new NotFoundException("Product", request.ProductId);
+
+        // ---------------------------------------------------------
+        // 2) Get or Create user's cart
+        // ---------------------------------------------------------
         var cart = await _cartRepository.GetUserCartAsync(request.UserId);
 
         if (cart == null)
             cart = await _cartRepository.CreateUserCartAsync(request.UserId);
 
-        // ---------------------------------------------
-        // 3) Domain logic: Add or update item
-        // ---------------------------------------------
+        // ---------------------------------------------------------
+        // 3) Add or Update item (Domain logic)
+        // ---------------------------------------------------------
         cart.AddOrUpdateItem(request.ProductId, request.Quantity);
 
-        // ---------------------------------------------
-        // 4) Save changes
-        // ---------------------------------------------
+        // ---------------------------------------------------------
+        // 4) Save changes to DB
+        // ---------------------------------------------------------
         return await _cartRepository.SaveChangesAsync();
     }
 }

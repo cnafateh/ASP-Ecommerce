@@ -23,6 +23,11 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(connectionString));
 
+        services.AddScoped<IAppDbContext>(provider =>
+    provider.GetRequiredService<AppDbContext>());
+
+
+
         // --------------------------------------------------
         // Repository Registrations
         // --------------------------------------------------

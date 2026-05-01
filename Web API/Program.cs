@@ -142,5 +142,7 @@ app.MapGroup("/api/categories")
 // User and Cart endpoints
 app.MapUserEndpoints();
 app.MapCartEndpoints();
+app.MapOrderEndpoints();
+
 
 app.Run();

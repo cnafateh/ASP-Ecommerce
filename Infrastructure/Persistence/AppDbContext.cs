@@ -1,21 +1,30 @@
-﻿using Ecommerce.Domain.Entities;
+﻿using Ecommerce.Application.Common.Interfaces;
+using Ecommerce.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Infrastructure.Persistence;
 
-public class AppDbContext : DbContext
+public class AppDbContext : DbContext, IAppDbContext
+
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
     }
 
-    // Registering Domain Entities in DbContext
+    // -----------------------------------------------------------
+    // DbSets (Tables)
+    // -----------------------------------------------------------
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
+
+    // Order tables
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,7 +44,6 @@ public class AppDbContext : DbContext
             builder.Property(x => x.Description)
                 .HasMaxLength(1000);
 
-            // Setting precision for Decimal price (18 digits total, 2 after decimal point)
             builder.Property(x => x.Price)
                 .HasColumnType("decimal(18,2)");
         });
@@ -51,7 +59,6 @@ public class AppDbContext : DbContext
                 .IsRequired()
                 .HasMaxLength(200);
 
-            // One Category to Many Products relationship
             builder.HasMany(x => x.Products)
                 .WithOne(p => p.Category)
                 .HasForeignKey(p => p.CategoryId)
@@ -65,14 +72,11 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(c => c.Id);
 
-            // One-to-One relationship between User and Cart
-            // If a User is deleted, their Cart will be deleted (Cascade)
             entity.HasOne<User>()
                   .WithOne()
                   .HasForeignKey<Cart>(c => c.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
 
-            // One-to-Many relationship between Cart and CartItems
             entity.HasMany(c => c.Items)
                   .WithOne()
                   .HasForeignKey(ci => ci.CartId)
@@ -89,12 +93,50 @@ public class AppDbContext : DbContext
             entity.Property(ci => ci.Quantity)
                 .IsRequired();
 
-            // Link to Product (Using Guid ProductId)
-            // Prevent Product deletion if it's inside any Cart
             entity.HasOne(ci => ci.Product)
                   .WithMany()
                   .HasForeignKey(ci => ci.ProductId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // -----------------------------------------------------------
+        // Order Configuration
+        // -----------------------------------------------------------
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.HasKey(o => o.Id);
+
+            entity.Property(o => o.TotalPrice)
+                .HasColumnType("decimal(18,2)");
+
+            entity.Property(o => o.Status)
+                .HasConversion<int>();
+
+            entity.Property(o => o.CreatedAt)
+                .IsRequired();
+
+            entity.HasMany(o => o.OrderItems)
+                .WithOne(i => i.Order)
+                .HasForeignKey(i => i.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // -----------------------------------------------------------
+        // OrderItem Configuration
+        // -----------------------------------------------------------
+        modelBuilder.Entity<OrderItem>(entity =>
+        {
+            entity.HasKey(i => i.Id);
+
+            entity.Property(i => i.ProductName)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(i => i.Price)
+                .HasColumnType("decimal(18,2)");
+
+            entity.Property(i => i.Quantity)
+                .IsRequired();
         });
     }
 }
